@@ -9,11 +9,3 @@ uploads/*
 !uploads/.gitkeep
 .DS_Store
 Thumbs.db
-
-# Sengaja gak ikut repo ini — cuma katalog-backend & katalog-frontend yang
-# mau di-track di sini. Jangan dihapus baris ini tanpa persetujuan eksplisit.
-/chatbot-umkm/
-/chatbot-umkm-backend/
-/index.js
-/package.json
-/package-lock.json
