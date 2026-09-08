@@ -11,6 +11,10 @@ const loginLimiter = rateLimit({
   limit: 5,
   standardHeaders: true,
   legacyHeaders: false,
+  // Test suite manggil /login puluhan kali dari "IP" yang sama (in-process
+  // supertest) — kalau limiter tetep aktif, test-nya sendiri yang bakal
+  // kena 429. Gak ngurangin proteksi production, cuma nonaktif pas NODE_ENV=test.
+  skip: () => process.env.NODE_ENV === 'test',
   message: { success: false, message: 'Kebanyakan percobaan login gagal. Coba lagi dalam 15 menit.' },
 });
 
