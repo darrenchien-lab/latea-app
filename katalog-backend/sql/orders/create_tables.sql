@@ -1,0 +1,17 @@
+CREATE TABLE IF NOT EXISTS orders (
+  id SERIAL PRIMARY KEY,
+  nama_customer VARCHAR(255) NOT NULL,
+  no_whatsapp VARCHAR(50) NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'Menunggu',
+  created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  paid_at TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS order_items (
+  id SERIAL PRIMARY KEY,
+  order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  nama_produk VARCHAR(255) NOT NULL,
+  harga_satuan INTEGER NOT NULL,
+  qty INTEGER NOT NULL,
+  catatan TEXT
+);

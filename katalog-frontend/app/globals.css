@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+/* Efek glow menyebar buat tombol CTA — dipilih ketimbang animate-pulse
+   bawaan Tailwind (yang nurunin opacity sampai 50%) biar teksnya tetap
+   solid & kebaca jelas sepanjang animasi, cuma cincin cahaya di luar yang
+   bergerak. Gak nyentuh transform, jadi aman digabung sama hover:scale. */
+@keyframes cta-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.5); }
+  50% { box-shadow: 0 0 0 12px rgba(255, 255, 255, 0); }
+}
+.cta-pulse {
+  animation: cta-glow 1.8s ease-in-out infinite;
+}
+.cta-pulse:hover {
+  animation-play-state: paused;
+}
+
+/* Konten layar sambutan masuk pelan-pelan (fade + geser dikit ke atas)
+   biar kesan pertamanya lebih hidup, bukan langsung nongol statis */
+@keyframes intro-fade-in {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.intro-fade-in {
+  animation: intro-fade-in 0.7s ease-out;
+}
