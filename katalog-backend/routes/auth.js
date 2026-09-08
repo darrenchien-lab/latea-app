@@ -1,8 +1,20 @@
 'use strict'
 const router = require('express').Router();
+const rateLimit = require('express-rate-limit');
 const { roleForPin, issueToken, verifyToken, setSessionCookie, clearSessionCookie, SESSION_COOKIE } = require('../auth');
 
-router.route('/login').post((req, res) => {
+// PIN cuma 4 digit — tanpa pembatas, script bisa nyoba ribuan kombinasi
+// dalam hitungan detik. 5x percobaan / 15 menit per IP bikin brute-force
+// penuh (10.000 kombinasi) makan waktu berhari-hari, gak worth diusahain.
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Kebanyakan percobaan login gagal. Coba lagi dalam 15 menit.' },
+});
+
+router.route('/login').post(loginLimiter, (req, res) => {
   const { pin } = req.body;
   if (!pin) return res.json({ success: false, message: 'PIN wajib diisi' });
 
