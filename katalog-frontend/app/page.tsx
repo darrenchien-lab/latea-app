@@ -28,6 +28,19 @@ function formatRupiah(value: number) {
   return `Rp ${value.toLocaleString('id-ID')}`;
 }
 
+// Ikon representatif per kategori, dicocokin dari nama kategori (data-driven
+// dari DB, jadi dicocokin lewat keyword bukan hardcode id) — dekorasi doang,
+// gak dipakai buat logic apapun. Fallback ke piring generik kalau gak cocok.
+function categoryIcon(nama: string) {
+  const n = nama.toLowerCase();
+  if (/kopi|coffee/.test(n)) return '☕';
+  if (/teh|tea|milktea|fruity|yakult|fizzy|minuman/.test(n)) return '🧋';
+  if (/nasi|rice/.test(n)) return '🍚';
+  if (/mie|noodle/.test(n)) return '🍜';
+  if (/snack|keripik|cemilan/.test(n)) return '🍟';
+  return '🍽️';
+}
+
 // Nama cuma huruf, spasi, dan tanda baca umum dalam nama orang (titik buat
 // inisial, apostrof/strip buat nama majemuk) — nolak kalau isinya angka/simbol
 // aneh, minimal 3 karakter biar gak asal ketik 1 huruf doang
@@ -422,13 +435,13 @@ export default function Home() {
 
           <div className="relative intro-fade-in flex flex-col items-center">
             <div className="text-7xl mb-4 drop-shadow-lg">🧋</div>
-            <h1 className="text-3xl sm:text-4xl font-extrabold mb-3 drop-shadow-sm">{introContent.headline}</h1>
+            <h1 className="font-baloo text-3xl sm:text-4xl font-extrabold mb-3 drop-shadow-sm">{introContent.headline}</h1>
             <p className="text-fuchsia-50 text-base max-w-sm mb-10 leading-relaxed">
               {introContent.subtext}
             </p>
             <button
               onClick={() => setShowIntro(false)}
-              className="cta-pulse bg-white text-violet-700 font-bold px-8 py-4 rounded-full shadow-lg text-lg hover:scale-105 active:scale-95 transition"
+              className="cta-pulse font-baloo bg-white text-violet-700 font-bold px-8 py-4 rounded-full shadow-lg text-lg hover:scale-105 active:scale-95 transition"
             >
               Klik untuk Memesan
             </button>
@@ -437,26 +450,30 @@ export default function Home() {
       )}
 
       {/* Header */}
-      <header className="sticky top-0 z-20 bg-white border-b border-neutral-200">
+      <header className="sticky top-0 z-20 bg-white/85 backdrop-blur-md border-b border-violet-100 shadow-sm shadow-violet-100/50">
         <div className="max-w-5xl mx-auto px-4 py-3 flex items-center gap-3">
-          <div className="text-xl font-bold text-violet-700 flex items-center gap-1.5 shrink-0">
-            🧋 <span>LaTea</span>
+          <div className="font-baloo text-xl font-extrabold flex items-center gap-1.5 shrink-0">
+            <span className="text-2xl">🧋</span>
+            <span className="bg-gradient-to-r from-violet-600 to-fuchsia-600 bg-clip-text text-transparent">LaTea</span>
           </div>
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari menu..."
-            className="flex-1 min-w-0 border border-neutral-300 rounded-full px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
-          />
+          <div className="relative flex-1 min-w-0">
+            <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400 text-sm">🔍</span>
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cari menu..."
+              className="w-full border border-violet-200 bg-violet-50/40 rounded-full pl-9 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400 focus:bg-white transition"
+            />
+          </div>
           <button
             onClick={openCart}
-            className="relative shrink-0 w-10 h-10 rounded-full bg-violet-600 text-white flex items-center justify-center hover:bg-violet-700 transition"
+            className="relative shrink-0 w-10 h-10 rounded-full bg-gradient-to-br from-violet-600 to-fuchsia-600 text-white flex items-center justify-center shadow-md shadow-violet-300/50 hover:shadow-lg hover:scale-105 active:scale-95 transition"
             aria-label="Buka keranjang"
           >
             🛒
             {cartCount > 0 && (
-              <span className="absolute -top-1 -right-1 bg-rose-600 text-white text-[11px] leading-none rounded-full w-5 h-5 flex items-center justify-center font-semibold">
+              <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-[11px] leading-none rounded-full w-5 h-5 flex items-center justify-center font-semibold ring-2 ring-white">
                 {cartCount}
               </span>
             )}
@@ -468,11 +485,11 @@ export default function Home() {
             onClick={() => scrollToCategory(null)}
             className={`shrink-0 px-4 py-1.5 rounded-full text-sm font-medium border transition ${
               activeCategory === null
-                ? 'bg-violet-600 text-white border-violet-600'
-                : 'bg-white text-neutral-600 border-neutral-300 hover:border-violet-400'
+                ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white border-transparent shadow-md shadow-violet-200'
+                : 'bg-white/70 text-neutral-600 border-violet-200 hover:border-violet-400 hover:bg-violet-50'
             }`}
           >
-            Semua
+            ✨ Semua
           </button>
           {categories.map((c) => (
             <button
@@ -480,29 +497,41 @@ export default function Home() {
               onClick={() => scrollToCategory(c.id)}
               className={`shrink-0 px-4 py-1.5 rounded-full text-sm font-medium border transition ${
                 activeCategory === c.id
-                  ? 'bg-violet-600 text-white border-violet-600'
-                  : 'bg-white text-neutral-600 border-neutral-300 hover:border-violet-400'
+                  ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white border-transparent shadow-md shadow-violet-200'
+                  : 'bg-white/70 text-neutral-600 border-violet-200 hover:border-violet-400 hover:bg-violet-50'
               }`}
             >
-              {c.nama}
+              {categoryIcon(c.nama)} {c.nama}
             </button>
           ))}
         </div>
       </header>
 
       {/* Body */}
-      <main className="flex-1 max-w-5xl mx-auto w-full px-4 py-6">
-        {loading && <p className="text-center text-neutral-500 py-12">Memuat menu...</p>}
+      <main className="boba-bg-pattern flex-1 max-w-5xl mx-auto w-full px-4 py-6">
+        {loading && (
+          <div className="flex flex-col items-center justify-center gap-3 py-20">
+            <div className="text-4xl animate-bounce">🧋</div>
+            <p className="text-neutral-500 text-sm">Memuat menu...</p>
+          </div>
+        )}
         {loadError && (
-          <div className="text-center py-12">
-            <p className="text-neutral-600 mb-3">Gagal memuat menu. Coba lagi ya.</p>
-            <button onClick={fetchData} className="px-4 py-2 bg-violet-600 text-white rounded-lg text-sm">
+          <div className="text-center py-16 flex flex-col items-center gap-3">
+            <div className="text-4xl">😵</div>
+            <p className="text-neutral-600 mb-1">Gagal memuat menu. Coba lagi ya.</p>
+            <button
+              onClick={fetchData}
+              className="px-5 py-2 bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white rounded-full text-sm font-medium shadow-md shadow-violet-200 hover:shadow-lg hover:scale-105 active:scale-95 transition"
+            >
               Muat Ulang
             </button>
           </div>
         )}
         {!loading && !loadError && filteredProducts.length === 0 && (
-          <p className="text-center text-neutral-500 py-12">Gak ada menu yang cocok.</p>
+          <div className="text-center py-16 flex flex-col items-center gap-2">
+            <div className="text-4xl">🔎</div>
+            <p className="text-neutral-500">Gak ada menu yang cocok.</p>
+          </div>
         )}
 
         {!loading &&
@@ -512,9 +541,12 @@ export default function Home() {
               key={kategori}
               ref={(el) => { sectionRefs.current[kategori] = el; }}
               data-kategori={kategori}
-              className="mb-8 scroll-mt-[120px]"
+              className="mb-9 scroll-mt-[120px]"
             >
-              <h2 className="text-lg font-bold text-neutral-800 mb-3">{kategori}</h2>
+              <h2 className="font-baloo text-lg font-bold text-neutral-800 mb-3 flex items-center gap-2">
+                <span className="inline-block w-1.5 h-5 rounded-full bg-gradient-to-b from-violet-500 to-fuchsia-500" />
+                <span>{categoryIcon(kategori)} {kategori}</span>
+              </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {items.map((p) => {
                   const habis = p.stok === 'Habis';
@@ -524,25 +556,30 @@ export default function Home() {
                   return (
                     <div
                       key={p.id}
-                      className={`border border-neutral-200 rounded-xl p-4 bg-white flex flex-col gap-2 ${
-                        habis ? 'opacity-50' : ''
+                      className={`group border border-violet-100 rounded-2xl p-4 bg-white flex flex-col gap-2 shadow-sm transition-all duration-200 ${
+                        habis ? 'opacity-50' : 'hover:shadow-lg hover:shadow-violet-100 hover:-translate-y-0.5 hover:border-violet-200'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <h3 className="font-semibold text-neutral-900">{p.nama}</h3>
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <div className="shrink-0 w-10 h-10 rounded-xl bg-gradient-to-br from-violet-100 to-fuchsia-100 flex items-center justify-center text-lg">
+                            {categoryIcon(p.kategori_nama || '')}
+                          </div>
+                          <h3 className="font-semibold text-neutral-900 leading-tight pt-1.5">{p.nama}</h3>
+                        </div>
                         {habis && (
-                          <span className="shrink-0 text-[11px] font-semibold bg-neutral-200 text-neutral-600 px-2 py-0.5 rounded-full">
+                          <span className="shrink-0 text-[11px] font-semibold bg-rose-100 text-rose-500 px-2 py-0.5 rounded-full">
                             Habis
                           </span>
                         )}
                       </div>
                       {p.deskripsi && <p className="text-sm text-neutral-500 line-clamp-2">{p.deskripsi}</p>}
                       <div className="mt-auto flex items-center justify-between pt-2">
-                        <span className="font-bold text-fuchsia-600">{formatRupiah(p.harga)}</span>
+                        <span className="font-baloo font-bold text-fuchsia-600">{formatRupiah(p.harga)}</span>
                         <button
                           onClick={() => openAddToCartModal(p)}
                           disabled={habis}
-                          className="px-3 py-1.5 rounded-lg text-sm font-medium bg-violet-600 text-white hover:bg-violet-700 disabled:bg-neutral-300 disabled:cursor-not-allowed transition"
+                          className="px-3.5 py-1.5 rounded-full text-sm font-medium bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-sm hover:shadow-md hover:scale-105 active:scale-95 disabled:bg-neutral-300 disabled:from-neutral-300 disabled:to-neutral-300 disabled:shadow-none disabled:scale-100 disabled:cursor-not-allowed transition"
                         >
                           {totalQtyInCart > 0 ? `+ (${totalQtyInCart})` : '+ Keranjang'}
                         </button>
@@ -559,10 +596,10 @@ export default function Home() {
       {cartCount > 0 && !cartOpen && (
         <button
           onClick={openCart}
-          className="fixed bottom-4 left-1/2 -translate-x-1/2 bg-violet-600 text-white px-6 py-3 rounded-full shadow-lg font-medium flex items-center gap-3 hover:bg-violet-700 transition"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white px-6 py-3 rounded-full shadow-xl shadow-violet-300/50 font-medium flex items-center gap-3 hover:scale-105 active:scale-95 transition"
         >
-          <span>{cartCount} item di keranjang</span>
-          <span className="font-bold">{formatRupiah(cartTotal)}</span>
+          <span>🛒 {cartCount} item di keranjang</span>
+          <span className="font-baloo font-bold">{formatRupiah(cartTotal)}</span>
         </button>
       )}
 
@@ -571,16 +608,16 @@ export default function Home() {
         <div className="fixed inset-0 z-30 flex justify-end">
           <div className="absolute inset-0 bg-black/40" onClick={() => setCartOpen(false)} />
           <div className="relative w-full max-w-md bg-white h-full flex flex-col shadow-2xl">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-neutral-200">
-              <h2 className="font-bold text-lg text-neutral-900">
-                {step === 'cart' && 'Keranjang'}
-                {step === 'checkout' && 'Checkout'}
-                {step === 'success' && 'Pesanan Terkirim'}
-                {step === 'thankyou' && 'Terima Kasih'}
+            <div className="flex items-center justify-between px-5 py-4 bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white">
+              <h2 className="font-baloo font-bold text-lg">
+                {step === 'cart' && '🛒 Keranjang'}
+                {step === 'checkout' && '📝 Checkout'}
+                {step === 'success' && '✅ Pesanan Terkirim'}
+                {step === 'thankyou' && '🙏 Terima Kasih'}
               </h2>
               <button
                 onClick={() => setCartOpen(false)}
-                className="w-8 h-8 flex items-center justify-center text-neutral-500 hover:bg-neutral-100 rounded-full"
+                className="w-8 h-8 flex items-center justify-center text-white/90 hover:bg-white/20 rounded-full transition"
               >
                 ✕
               </button>
@@ -590,11 +627,14 @@ export default function Home() {
               {step === 'cart' && (
                 <>
                   {cart.length === 0 ? (
-                    <p className="text-center text-neutral-500 py-8">Keranjang masih kosong</p>
+                    <div className="text-center py-12 flex flex-col items-center gap-2">
+                      <div className="text-4xl">🧋</div>
+                      <p className="text-neutral-500">Keranjang masih kosong</p>
+                    </div>
                   ) : (
                     <div className="flex flex-col gap-4">
                       {cart.map((item) => (
-                        <div key={item.key} className="border-b border-neutral-100 pb-4">
+                        <div key={item.key} className="border-b border-violet-100 pb-4">
                           <div className="flex items-start justify-between gap-2">
                             <div>
                               <p className="font-medium text-neutral-900">{item.nama_produk}</p>
@@ -610,14 +650,14 @@ export default function Home() {
                           <div className="flex items-center gap-3 mt-2">
                             <button
                               onClick={() => updateQty(item.key, -1)}
-                              className="w-7 h-7 rounded-full border border-neutral-300 flex items-center justify-center hover:bg-neutral-100"
+                              className="w-7 h-7 rounded-full border border-violet-200 flex items-center justify-center hover:bg-violet-50 hover:border-violet-400 transition"
                             >
                               −
                             </button>
                             <span className="w-6 text-center font-medium">{item.qty}</span>
                             <button
                               onClick={() => updateQty(item.key, 1)}
-                              className="w-7 h-7 rounded-full border border-neutral-300 flex items-center justify-center hover:bg-neutral-100"
+                              className="w-7 h-7 rounded-full border border-violet-200 flex items-center justify-center hover:bg-violet-50 hover:border-violet-400 transition"
                             >
                               +
                             </button>
@@ -660,7 +700,7 @@ export default function Home() {
                       className="w-full border border-neutral-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500"
                     />
                   </div>
-                  <div className="border border-neutral-200 rounded-lg p-3 bg-neutral-50">
+                  <div className="border border-violet-100 rounded-xl p-3 bg-violet-50/50">
                     <p className="text-sm font-medium text-neutral-700 mb-2">Ringkasan pesanan</p>
                     {cart.map((item) => (
                       <div key={item.key} className="flex justify-between text-sm text-neutral-600 py-0.5">
@@ -683,22 +723,22 @@ export default function Home() {
                 <div className="flex flex-col gap-5">
                   <div className="text-center py-2 flex flex-col items-center gap-3">
                     <div className="text-5xl">✅</div>
-                    <p className="font-semibold text-neutral-900">Pesanan #{lastOrderId} berhasil dikirim!</p>
+                    <p className="font-baloo font-bold text-neutral-900">Pesanan #{lastOrderId} berhasil dikirim!</p>
                     <p className="text-sm text-neutral-500">
                       Total pesanan: <span className="font-semibold text-fuchsia-600">{formatRupiah(lastOrderTotal)}</span>
                     </p>
                   </div>
 
                   {qrisPath ? (
-                    <div className="border border-neutral-200 rounded-xl p-4 flex flex-col items-center gap-3">
+                    <div className="border border-violet-100 rounded-2xl p-4 flex flex-col items-center gap-3 bg-gradient-to-b from-violet-50/60 to-transparent">
                       <p className="text-sm font-medium text-neutral-700 text-center">
                         Scan QRIS di bawah ini buat bayar, lalu ketik sendiri nominal <strong>{formatRupiah(lastOrderTotal)}</strong>
                       </p>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={`${API_URL}${qrisPath}`} alt="QRIS LaTea" className="w-56 h-56 object-contain" />
+                      <img src={`${API_URL}${qrisPath}`} alt="QRIS LaTea" className="w-56 h-56 object-contain rounded-lg shadow-sm bg-white p-2" />
 
                       {buktiUploaded ? (
-                        <div className="w-full text-center bg-green-50 text-green-700 text-sm rounded-lg py-3 px-3">
+                        <div className="w-full text-center bg-green-50 text-green-700 text-sm rounded-xl py-3 px-3">
                           ✅ Bukti transfer berhasil dikirim! Admin kami akan konfirmasi pembayaran kamu.
                         </div>
                       ) : (
@@ -717,7 +757,7 @@ export default function Home() {
                           <button
                             onClick={uploadBuktiBayar}
                             disabled={!buktiFile || uploadingBukti}
-                            className="w-full py-2.5 rounded-lg bg-violet-600 text-white font-medium hover:bg-violet-700 disabled:bg-neutral-300 transition"
+                            className="w-full py-2.5 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white font-medium shadow-sm hover:shadow-md hover:scale-[1.02] active:scale-95 disabled:bg-neutral-300 disabled:from-neutral-300 disabled:to-neutral-300 disabled:shadow-none disabled:scale-100 transition"
                           >
                             {uploadingBukti ? 'Mengupload...' : 'Kirim Bukti Transfer'}
                           </button>
@@ -735,21 +775,21 @@ export default function Home() {
               {step === 'thankyou' && (
                 <div className="text-center py-16 flex flex-col items-center gap-4">
                   <div className="text-6xl">🙏</div>
-                  <p className="text-xl font-bold text-neutral-900">Terima kasih sudah pesan di LaTea!</p>
+                  <p className="font-baloo text-xl font-bold bg-gradient-to-r from-violet-600 to-fuchsia-600 bg-clip-text text-transparent">Terima kasih sudah pesan di LaTea!</p>
                   <p className="text-sm text-neutral-500">Sampai jumpa lagi ya~</p>
                 </div>
               )}
             </div>
 
             {step === 'cart' && cart.length > 0 && (
-              <div className="border-t border-neutral-200 px-5 py-4">
-                <div className="flex justify-between font-bold text-neutral-900 mb-3">
+              <div className="border-t border-violet-100 px-5 py-4">
+                <div className="flex justify-between font-baloo font-bold text-neutral-900 mb-3">
                   <span>Total</span>
-                  <span>{formatRupiah(cartTotal)}</span>
+                  <span className="text-fuchsia-600">{formatRupiah(cartTotal)}</span>
                 </div>
                 <button
                   onClick={() => setStep('checkout')}
-                  className="w-full py-3 rounded-lg bg-violet-600 text-white font-medium hover:bg-violet-700 transition"
+                  className="w-full py-3 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white font-medium shadow-md shadow-violet-200 hover:shadow-lg hover:scale-[1.01] active:scale-95 transition"
                 >
                   Lanjut ke Checkout
                 </button>
@@ -757,17 +797,17 @@ export default function Home() {
             )}
 
             {step === 'checkout' && (
-              <div className="border-t border-neutral-200 px-5 py-4 flex gap-3">
+              <div className="border-t border-violet-100 px-5 py-4 flex gap-3">
                 <button
                   onClick={() => setStep('cart')}
-                  className="px-4 py-3 rounded-lg border border-neutral-300 text-neutral-700 font-medium hover:bg-neutral-50 transition"
+                  className="px-4 py-3 rounded-full border border-neutral-300 text-neutral-700 font-medium hover:bg-neutral-50 transition"
                 >
                   Kembali
                 </button>
                 <button
                   onClick={submitOrder}
                   disabled={submitting}
-                  className="flex-1 py-3 rounded-lg bg-violet-600 text-white font-medium hover:bg-violet-700 disabled:bg-neutral-300 transition"
+                  className="flex-1 py-3 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white font-medium shadow-md shadow-violet-200 hover:shadow-lg hover:scale-[1.01] active:scale-95 disabled:bg-neutral-300 disabled:from-neutral-300 disabled:to-neutral-300 disabled:shadow-none disabled:scale-100 transition"
                 >
                   {submitting ? 'Mengirim...' : 'Kirim Pesanan'}
                 </button>
@@ -775,18 +815,18 @@ export default function Home() {
             )}
 
             {step === 'success' && (
-              <div className="border-t border-neutral-200 px-5 py-4">
+              <div className="border-t border-violet-100 px-5 py-4">
                 {buktiUploaded ? (
                   <div className="flex gap-3">
                     <button
                       onClick={() => setCartOpen(false)}
-                      className="flex-1 py-3 rounded-lg border border-neutral-300 text-neutral-700 font-medium hover:bg-neutral-50 transition"
+                      className="flex-1 py-3 rounded-full border border-neutral-300 text-neutral-700 font-medium hover:bg-neutral-50 transition"
                     >
                       Pesan Lagi
                     </button>
                     <button
                       onClick={() => setStep('thankyou')}
-                      className="flex-1 py-3 rounded-lg bg-violet-600 text-white font-medium hover:bg-violet-700 transition"
+                      className="flex-1 py-3 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white font-medium shadow-md shadow-violet-200 hover:shadow-lg hover:scale-[1.01] active:scale-95 transition"
                     >
                       Selesai
                     </button>
@@ -794,7 +834,7 @@ export default function Home() {
                 ) : (
                   <button
                     onClick={() => setCartOpen(false)}
-                    className="w-full py-3 rounded-lg bg-violet-600 text-white font-medium hover:bg-violet-700 transition"
+                    className="w-full py-3 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white font-medium shadow-md shadow-violet-200 hover:shadow-lg hover:scale-[1.01] active:scale-95 transition"
                   >
                     Pesan Lagi
                   </button>
@@ -818,24 +858,31 @@ export default function Home() {
           onClick={() => setSelectedProduct(null)}
         >
           <div
-            className="bg-white rounded-2xl w-full max-w-sm p-5 shadow-2xl"
+            className="bg-white rounded-2xl w-full max-w-sm p-5 shadow-2xl border border-violet-100"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="font-bold text-lg text-neutral-900">{selectedProduct.nama}</h3>
-            <p className="text-fuchsia-600 font-semibold mb-4">{formatRupiah(selectedProduct.harga)}</p>
+            <div className="flex items-start gap-3 mb-1">
+              <div className="shrink-0 w-11 h-11 rounded-xl bg-gradient-to-br from-violet-100 to-fuchsia-100 flex items-center justify-center text-xl">
+                {categoryIcon(selectedProduct.kategori_nama || '')}
+              </div>
+              <div>
+                <h3 className="font-baloo font-bold text-lg text-neutral-900 leading-tight">{selectedProduct.nama}</h3>
+                <p className="text-fuchsia-600 font-semibold">{formatRupiah(selectedProduct.harga)}</p>
+              </div>
+            </div>
 
-            <label className="block text-sm font-medium text-neutral-700 mb-1">Jumlah</label>
+            <label className="block text-sm font-medium text-neutral-700 mb-1 mt-4">Jumlah</label>
             <div className="flex items-center gap-3 mb-4">
               <button
                 onClick={() => setModalQty((q) => Math.max(1, q - 1))}
-                className="w-9 h-9 rounded-full border border-neutral-300 flex items-center justify-center hover:bg-neutral-100"
+                className="w-9 h-9 rounded-full border border-violet-200 flex items-center justify-center hover:bg-violet-50 hover:border-violet-400 transition"
               >
                 −
               </button>
               <span className="w-8 text-center font-semibold">{modalQty}</span>
               <button
                 onClick={() => setModalQty((q) => q + 1)}
-                className="w-9 h-9 rounded-full border border-neutral-300 flex items-center justify-center hover:bg-neutral-100"
+                className="w-9 h-9 rounded-full border border-violet-200 flex items-center justify-center hover:bg-violet-50 hover:border-violet-400 transition"
               >
                 +
               </button>
@@ -853,13 +900,13 @@ export default function Home() {
             <div className="flex gap-3">
               <button
                 onClick={() => setSelectedProduct(null)}
-                className="flex-1 py-2.5 rounded-lg border border-neutral-300 text-neutral-700 font-medium hover:bg-neutral-50 transition"
+                className="flex-1 py-2.5 rounded-full border border-neutral-300 text-neutral-700 font-medium hover:bg-neutral-50 transition"
               >
                 Batal
               </button>
               <button
                 onClick={confirmAddToCart}
-                className="flex-1 py-2.5 rounded-lg bg-violet-600 text-white font-medium hover:bg-violet-700 transition"
+                className="flex-1 py-2.5 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white font-medium shadow-sm hover:shadow-md hover:scale-[1.02] active:scale-95 transition"
               >
                 Tambah ke Keranjang
               </button>
