@@ -84,6 +84,12 @@ const getOrderById = async (id) => {
   return response.rows[0];
 };
 
+const getOrderStatusForCustomer = async ({ id, no_whatsapp }) => {
+  let sql = fs.readFileSync(path.resolve(__dirname, '../sql/orders/get_order_status_for_customer.sql')).toString();
+  let response = await lib.executeSQLPromise(sql, [id, no_whatsapp]);
+  return response.rows[0];
+};
+
 const getDapurQueue = async () => {
   let sql = fs.readFileSync(path.resolve(__dirname, '../sql/orders/get_dapur_queue.sql')).toString();
   let response = await lib.executeSQLPromise(sql, []);
@@ -96,9 +102,9 @@ const getDapurHistory = async () => {
   return response.rows;
 };
 
-const updateOrderStatus = async ({ id, status }) => {
+const updateOrderStatus = async ({ id, status, reason }) => {
   let sql = fs.readFileSync(path.resolve(__dirname, '../sql/orders/update_order_status.sql')).toString();
-  let response = await lib.executeSQLPromise(sql, [id, status]);
+  let response = await lib.executeSQLPromise(sql, [id, status, reason || null]);
   return response.rows[0];
 };
 
@@ -131,6 +137,7 @@ module.exports = {
   createOrder,
   getAllOrders,
   getOrderById,
+  getOrderStatusForCustomer,
   getDapurQueue,
   getDapurHistory,
   updateOrderStatus,

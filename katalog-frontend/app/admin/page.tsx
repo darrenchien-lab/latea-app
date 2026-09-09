@@ -32,6 +32,7 @@ interface Order {
   bukti_bayar_path: string | null;
   bukti_bayar_duplicate_ids: number[] | null;
   perlu_dapur: boolean;
+  rejection_reason: string | null;
   items: OrderItem[];
 }
 
@@ -53,6 +54,7 @@ const ORDER_STATUS_STYLE: Record<string, string> = {
   Diproses: 'bg-sky-100 text-sky-700',
   Disiapkan: 'bg-violet-100 text-violet-700',
   Selesai: 'bg-green-100 text-green-700',
+  Ditolak: 'bg-red-100 text-red-700',
 };
 
 // Bunyi notifikasi pesanan baru — dibikin langsung pakai Web Audio API (beep
@@ -288,6 +290,12 @@ function OrderDetailModal({
           </div>
         )}
 
+        {order.status === 'Ditolak' && order.rejection_reason && (
+          <div className="mt-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg px-3 py-2">
+            <span className="font-semibold">Alasan ditolak:</span> {order.rejection_reason}
+          </div>
+        )}
+
         <div className="border-t border-gray-100 mt-3 pt-3 flex items-center justify-between gap-3">
           <span className="font-semibold text-gray-900">Total: Rp {total.toLocaleString()}</span>
           {order.bukti_bayar_path ? (
@@ -422,6 +430,12 @@ export default function AdminPage() {
   const [updatingOrderId, setUpdatingOrderId] = useState<number | null>(null);
   const pendingCountRef = useRef<number | null>(null);
   const [confirmingOrder, setConfirmingOrder] = useState<Order | null>(null);
+  // Pesanan yang lagi mau ditolak (bukti transfer gak valid dll) — alasan
+  // wajib diisi dulu (dicek juga di backend), biar ada jejak jelas buat
+  // referensi admin pas ngehubungin customer lewat WhatsApp
+  const [rejectingOrder, setRejectingOrder] = useState<Order | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [rejecting, setRejecting] = useState(false);
   const [pesananTab, setPesananTab] = useState<'aktif' | 'riwayat'>('aktif');
   const [orderHistorySearch, setOrderHistorySearch] = useState('');
   const [detailOrder, setDetailOrder] = useState<Order | null>(null);
@@ -525,6 +539,31 @@ export default function AdminPage() {
       alert('Gagal mengubah status. Cek koneksi ke server.');
     } finally {
       setUpdatingOrderId(null);
+    }
+  };
+
+  const rejectOrder = async () => {
+    if (!rejectingOrder || !rejectReason.trim() || rejecting) return;
+    setRejecting(true);
+    try {
+      const res = await fetch(`${KATALOG_API_URL}/katalog/update_order_status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ id: rejectingOrder.id, status: 'Ditolak', reason: rejectReason.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        alert(data.message || 'Gagal menolak pesanan');
+        return;
+      }
+      await fetchOrders();
+      setRejectingOrder(null);
+      setRejectReason('');
+    } catch {
+      alert('Gagal terhubung ke server.');
+    } finally {
+      setRejecting(false);
     }
   };
 
@@ -898,10 +937,11 @@ export default function AdminPage() {
   const pendingOrderCount = orders.filter((o) => o.status === 'Menunggu').length;
   const sortedOrders = [...orders].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   const orderTotal = (order: Order) => order.items.reduce((sum, item) => sum + item.qty * item.harga_satuan, 0);
-  // "Aktif" = masih ada kerjaan buat kasir; "Selesai" pindah ke tab Riwayat
-  // biar daftar utama gak numpuk sama pesanan yang udah kelar
-  const activeOrders = sortedOrders.filter((o) => o.status !== 'Selesai');
-  const selesaiOrders = sortedOrders.filter((o) => o.status === 'Selesai');
+  // "Aktif" = masih ada kerjaan buat kasir; "Selesai"/"Ditolak" (status
+  // final, gak butuh aksi apa-apa lagi) pindah ke tab Riwayat biar daftar
+  // utama gak numpuk sama pesanan yang udah kelar
+  const activeOrders = sortedOrders.filter((o) => o.status !== 'Selesai' && o.status !== 'Ditolak');
+  const finalOrders = sortedOrders.filter((o) => o.status === 'Selesai' || o.status === 'Ditolak');
 
   // Peran "pesanan" pegang: konfirmasi bayar (Menunggu->Diproses, ini yang micu
   // dapur mulai masak) dan serah-terima akhir (Disiapkan->Selesai). Kalau
@@ -1297,12 +1337,12 @@ export default function AdminPage() {
 
             {pesananTab === 'riwayat' ? (
               <OrderHistoryPanel
-                orders={selesaiOrders}
+                orders={finalOrders}
                 loading={ordersLoading}
                 search={orderHistorySearch}
                 onSearchChange={setOrderHistorySearch}
                 onSelect={setDetailOrder}
-                emptyLabel="Belum ada pesanan yang selesai."
+                emptyLabel="Belum ada pesanan yang selesai/ditolak."
               />
             ) : (
             <>
@@ -1375,6 +1415,16 @@ export default function AdminPage() {
                       )}
                       {status === 'Diproses' && !order.perlu_dapur && (
                         <span className="text-xs text-violet-500 italic">Cuma minuman — gak perlu dapur</span>
+                      )}
+                      {status === 'Menunggu' && (
+                        <button
+                          onClick={() => { setRejectingOrder(order); setRejectReason(''); }}
+                          disabled={updatingOrderId === order.id}
+                          title="Bukti transfer gak valid / uang gak masuk setelah dicek mutasi bank"
+                          className="px-4 py-2 rounded-xl text-sm font-medium text-red-600 border border-red-200 hover:bg-red-50 disabled:opacity-50 transition-colors"
+                        >
+                          Tolak
+                        </button>
                       )}
                       {next === 'Diproses' && (
                         <button
@@ -1641,6 +1691,50 @@ export default function AdminPage() {
                 className="bg-emerald-500 text-white px-5 py-2.5 rounded-xl text-sm font-medium hover:bg-emerald-600 transition-colors"
               >
                 Ya, Sudah Masuk — Proses
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tolak pesanan — buat kasus bukti transfer gak valid/uang gak masuk.
+          Alasan WAJIB diisi (dicek juga di backend) biar ada jejak jelas buat
+          referensi admin pas ngehubungin customer manual lewat WhatsApp,
+          karena sistem ini gak punya halaman status buat customer cek sendiri */}
+      {rejectingOrder && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
+            <div className="text-3xl mb-3">🚫</div>
+            <h2 className="text-lg font-semibold text-gray-900 mb-2">
+              Tolak pesanan #{rejectingOrder.id}?
+            </h2>
+            <p className="text-sm text-gray-500 mb-4">
+              Pesanan dari <strong>{rejectingOrder.nama_customer}</strong> bakal ditandai "Ditolak" dan gak bisa diproses lagi.
+              Jangan lupa hubungi customer manual lewat WhatsApp buat kasih tau kenapa.
+            </p>
+            <label className="block text-sm font-medium text-gray-700 mb-1.5">Alasan penolakan (wajib)</label>
+            <textarea
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="Alasan penolakan: "
+              rows={3}
+              autoFocus
+              className="w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm resize-none mb-4 focus:outline-none focus:ring-2 focus:ring-red-400 focus:border-transparent"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => { setRejectingOrder(null); setRejectReason(''); }}
+                disabled={rejecting}
+                className="px-4 py-2.5 rounded-xl text-sm font-medium text-gray-600 hover:bg-gray-100 disabled:opacity-50 transition-colors"
+              >
+                Batal
+              </button>
+              <button
+                onClick={rejectOrder}
+                disabled={!rejectReason.trim() || rejecting}
+                className="bg-red-600 text-white px-5 py-2.5 rounded-xl text-sm font-medium hover:bg-red-700 disabled:opacity-50 transition-colors"
+              >
+                {rejecting ? 'Menyimpan...' : 'Ya, Tolak Pesanan'}
               </button>
             </div>
           </div>

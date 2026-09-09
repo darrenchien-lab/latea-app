@@ -114,3 +114,71 @@ test('status gak valid ditolak 400', async () => {
   const res = await pesanan.post('/katalog/update_order_status').send({ id: orderId, status: 'StatusNgarang' });
   assert.equal(res.status, 400);
 });
+
+test('pesanan: kasir boleh nolak dari Menunggu, alasan tersimpan', async () => {
+  const orderId = await createTestOrder('Reject', drinkProduct);
+  const pesanan = await loginAs('pesanan');
+
+  const reject = await pesanan
+    .post('/katalog/update_order_status')
+    .send({ id: orderId, status: 'Ditolak', reason: 'Bukti transfer gak valid' });
+  assert.equal(reject.body.success, true);
+  assert.equal(reject.body.data.status, 'Ditolak');
+  assert.equal(reject.body.data.rejection_reason, 'Bukti transfer gak valid');
+
+  const ordersRes = await pesanan.post('/katalog/get_orders').send();
+  const found = ordersRes.body.find((o) => o.id === orderId);
+  assert.equal(found.rejection_reason, 'Bukti transfer gak valid', 'alasan penolakan harus ikut kebawa di get_orders');
+});
+
+test('pesanan: nolak TANPA alasan ditolak 400', async () => {
+  const orderId = await createTestOrder('RejectNoReason', drinkProduct);
+  const pesanan = await loginAs('pesanan');
+  const res = await pesanan.post('/katalog/update_order_status').send({ id: orderId, status: 'Ditolak' });
+  assert.equal(res.status, 400);
+  assert.equal(res.body.success, false);
+});
+
+test('pesanan: TIDAK BOLEH nolak pesanan yang udah Diproses', async () => {
+  const orderId = await createTestOrder('RejectTooLate', drinkProduct);
+  const pesanan = await loginAs('pesanan');
+  await pesanan.post('/katalog/update_order_status').send({ id: orderId, status: 'Diproses' });
+
+  const lateReject = await pesanan
+    .post('/katalog/update_order_status')
+    .send({ id: orderId, status: 'Ditolak', reason: 'Coba nolak setelah diproses' });
+  assert.equal(lateReject.status, 403, 'pesanan yang udah Diproses dianggap pembayarannya valid, gak boleh ditolak lagi');
+});
+
+test('dapur TIDAK BOLEH nolak pesanan (bukan wewenangnya)', async () => {
+  const orderId = await createTestOrder('RejectByDapur', drinkProduct);
+  const dapur = await loginAs('dapur');
+  const res = await dapur
+    .post('/katalog/update_order_status')
+    .send({ id: orderId, status: 'Ditolak', reason: 'Dapur nyoba nolak' });
+  assert.equal(res.status, 403);
+});
+
+test('get_order_status: publik, gak perlu login, cocokin id + no_whatsapp', async () => {
+  const orderId = await createTestOrder('StatusCheck', drinkProduct);
+
+  const ok = await request(app).post('/katalog/get_order_status').send({ id: orderId, no_whatsapp: '081234567890' });
+  assert.equal(ok.body.success, true);
+  assert.equal(ok.body.data.status, 'Menunggu');
+  assert.equal(ok.body.data.id, orderId);
+
+  // Data customer (nama) SENGAJA gak diikutkan — endpoint publik cuma balikin
+  // status & item, bukan identitas
+  assert.equal(Object.prototype.hasOwnProperty.call(ok.body.data, 'nama_customer'), false);
+});
+
+test('get_order_status: nomor WA gak cocok ditolak, pesan error digeneralisir', async () => {
+  const orderId = await createTestOrder('StatusWrongWa', drinkProduct);
+  const res = await request(app).post('/katalog/get_order_status').send({ id: orderId, no_whatsapp: '089999999999' });
+  assert.equal(res.body.success, false);
+});
+
+test('get_order_status: id gak valid ditolak 400', async () => {
+  const res = await request(app).post('/katalog/get_order_status').send({ id: 'bukan-angka', no_whatsapp: '081234567890' });
+  assert.equal(res.status, 400);
+});

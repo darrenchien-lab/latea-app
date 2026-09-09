@@ -15,6 +15,7 @@ const {
   createOrder,
   getAllOrders,
   getOrderById,
+  getOrderStatusForCustomer,
   getDapurQueue,
   getDapurHistory,
   updateOrderStatus,
@@ -63,16 +64,20 @@ const uploadBukti = multer({
 const NAMA_REGEX = /^[A-Za-z\s.'-]{3,50}$/;
 const WHATSAPP_REGEX = /^(\+62|62|0)8[1-9][0-9]{6,10}$/;
 const normalizeWhatsapp = (raw) => String(raw).replace(/[\s-]/g, '');
-const VALID_ORDER_STATUSES = ['Menunggu', 'Diproses', 'Disiapkan', 'Selesai'];
+const VALID_ORDER_STATUSES = ['Menunggu', 'Diproses', 'Disiapkan', 'Selesai', 'Ditolak'];
 const isValidId = (val) => /^\d+$/.test(String(val));
 
 // Siapa boleh gerakin status dari-ke mana. "pesanan" (kasir/admin depan)
-// yang pegang konfirmasi bayar (Menunggu->Diproses) & serah-terima akhir
-// (Disiapkan->Selesai); "dapur" cuma boleh nandain udah kelar masak
-// (Diproses->Disiapkan). Dicek DI SINI (bukan cuma disembunyiin di UI) biar
-// dapur gak bisa "lompat" langsung nandain Selesai walau tau endpoint-nya.
+// yang pegang konfirmasi bayar (Menunggu->Diproses), serah-terima akhir
+// (Disiapkan->Selesai), dan nolak pesanan kalau bukti transfer gak valid
+// (Menunggu->Ditolak — cuma boleh dari "Menunggu", karena begitu udah
+// "Diproses" pembayarannya udah dianggap dikonfirmasi valid & dapur udah
+// mulai masak, jadi gak masuk akal ditolak lagi setelah itu); "dapur" cuma
+// boleh nandain udah kelar masak (Diproses->Disiapkan). Dicek DI SINI (bukan
+// cuma disembunyiin di UI) biar dapur gak bisa "lompat" langsung nandain
+// Selesai walau tau endpoint-nya.
 const ALLOWED_TRANSITIONS = {
-  pesanan: new Set(['Menunggu->Diproses', 'Disiapkan->Selesai']),
+  pesanan: new Set(['Menunggu->Diproses', 'Disiapkan->Selesai', 'Menunggu->Ditolak']),
   dapur: new Set(['Diproses->Disiapkan']),
 };
 
@@ -212,6 +217,31 @@ router.route('/create_order').post(async (req, res) => {
   res.json({ success: true, data: order });
 });
 
+// Publik (gak butuh login staf) — customer cek status pesanan sendiri kapan
+// aja tanpa harus WhatsApp admin. no_whatsapp WAJIB cocok sama pesanannya,
+// bukan cuma id (id gampang ditebak karena integer urut) — dan pesan error-nya
+// digeneralisir (gak bilang "ID gak ketemu" vs "nomor WA gak cocok" secara
+// terpisah) biar gak bisa dipakai buat nge-brute-force konfirmasi nomor WA
+// customer laen valid/nggak.
+router.route('/get_order_status').post(async (req, res) => {
+  if (!req.body.id || !isValidId(req.body.id)) {
+    return res.status(400).json({ success: false, message: 'Nomor pesanan gak valid' });
+  }
+  if (!req.body.no_whatsapp || !String(req.body.no_whatsapp).trim()) {
+    return res.status(400).json({ success: false, message: 'Nomor WhatsApp wajib diisi' });
+  }
+  const normalizedWhatsapp = normalizeWhatsapp(req.body.no_whatsapp);
+  if (!WHATSAPP_REGEX.test(normalizedWhatsapp)) {
+    return res.status(400).json({ success: false, message: 'Nomor WhatsApp gak valid' });
+  }
+
+  const order = await getOrderStatusForCustomer({ id: req.body.id, no_whatsapp: normalizedWhatsapp });
+  if (!order) {
+    return res.json({ success: false, message: 'Pesanan gak ditemukan. Cek lagi nomor pesanan & nomor WhatsApp-nya.' });
+  }
+  res.json({ success: true, data: order });
+});
+
 // "produk" (admin) dikasih akses baca doang buat tab Riwayat Pesanan —
 // gak ditambahin ke ALLOWED_TRANSITIONS/update_order_status, jadi admin bisa
 // LIAT riwayat lengkap tapi tetap gak bisa ubah status pesanan sama sekali
@@ -244,6 +274,12 @@ router.route('/update_order_status').post(requireRole('pesanan', 'dapur'), async
   if (!VALID_ORDER_STATUSES.includes(req.body.status)) {
     return res.status(400).json({ success: false, message: `Status harus salah satu dari: ${VALID_ORDER_STATUSES.join(', ')}` });
   }
+  // Alasan penolakan wajib diisi — biar gak ada order yang ditolak tanpa
+  // jejak alasan, dan admin punya konteks jelas pas ngehubungin customer
+  // lewat WhatsApp buat kasih tau kenapa pesanannya ditolak
+  if (req.body.status === 'Ditolak' && !String(req.body.reason || '').trim()) {
+    return res.status(400).json({ success: false, message: 'Alasan penolakan wajib diisi' });
+  }
 
   const currentOrder = await getOrderById(req.body.id);
   if (!currentOrder) return res.status(404).json({ success: false, message: 'Pesanan tidak ditemukan' });
@@ -259,7 +295,7 @@ router.route('/update_order_status').post(requireRole('pesanan', 'dapur'), async
     return res.status(403).json({ success: false, message: `Peran kamu gak boleh mindahin status dari "${currentOrder.status}" ke "${req.body.status}"` });
   }
 
-  const data = await updateOrderStatus({ id: req.body.id, status: req.body.status });
+  const data = await updateOrderStatus({ id: req.body.id, status: req.body.status, reason: req.body.reason });
   res.json({ success: true, data });
 });
 
