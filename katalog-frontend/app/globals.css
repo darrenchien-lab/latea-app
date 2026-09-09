@@ -56,3 +56,28 @@
   background-image: radial-gradient(circle, rgba(147, 51, 234, 0.16) 1.8px, transparent 1.8px);
   background-size: 26px 26px;
 }
+
+/* Ikon sukses "mencuat" masuk dengan overshoot (lewat dulu baru pas ukuran
+   normalnya) — dipasangin bareng getar HP (triggerSuccessHaptic) di momen
+   pesanan/bukti transfer terkirim, biar kerasa "nendang" bukan cuma nongol
+   diem kayak ikon biasa */
+@keyframes success-pop {
+  0% { transform: scale(0); opacity: 0; }
+  60% { transform: scale(1.2); opacity: 1; }
+  80% { transform: scale(0.95); }
+  100% { transform: scale(1); }
+}
+.success-pop {
+  animation: success-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+/* Cincin cahaya yang mekar & memudar dari belakang ikon sukses, kayak efek
+   "gelombang kejut" konfirmasi — sekali jalan doang (bukan infinite loop
+   kayak cta-glow), pas banget buat nandain 1 momen keberhasilan */
+@keyframes success-ring {
+  0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.45); }
+  100% { box-shadow: 0 0 0 28px rgba(34, 197, 94, 0); }
+}
+.success-ring {
+  animation: success-ring 0.9s ease-out both;
+}

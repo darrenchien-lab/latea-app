@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:57';
 
@@ -26,6 +27,17 @@ type CartItem = {
 
 function formatRupiah(value: number) {
   return `Rp ${value.toLocaleString('id-ID')}`;
+}
+
+// Getar HP pas momen "berhasil" (pesanan terkirim / bukti transfer terkirim)
+// biar kerasa bukan cuma tampilan doang — pola dobel-getar (bukan 1x polos)
+// biar beda kerasa sama getaran notifikasi biasa. navigator.vibrate gak
+// didukung di semua browser (contoh: Safari iOS), jadi dicek dulu sebelum
+// dipanggil — kalau gak ada, ya sudah, animasi visualnya tetap jalan
+function triggerSuccessHaptic() {
+  if (typeof navigator !== 'undefined' && navigator.vibrate) {
+    navigator.vibrate([80, 40, 80]);
+  }
 }
 
 // Ikon representatif per kategori, dicocokin dari nama kategori (data-driven
@@ -253,6 +265,15 @@ export default function Home() {
     return () => observer.disconnect();
   }, [groupedProducts, categories]);
 
+  // Geser strip chip kategori (horizontal) biar chip yang lagi aktif selalu
+  // kelihatan — baik pas diklik manual MAUPUN pas scroll-spy di atas ganti
+  // activeCategory sendiri gara-gara user scroll manual tanpa klik chip
+  const chipRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  useEffect(() => {
+    const key = activeCategory === null ? 'all' : String(activeCategory);
+    chipRefs.current[key]?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  }, [activeCategory]);
+
   const scrollToCategory = (categoryId: number | null) => {
     setActiveCategory(categoryId);
     const kategoriNama = categoryId === null ? groupedProducts[0]?.[0] : categories.find((c) => c.id === categoryId)?.nama;
@@ -362,6 +383,7 @@ export default function Home() {
       setBuktiUploaded(false);
       setBuktiError('');
       setStep('success');
+      triggerSuccessHaptic();
     } catch {
       setSubmitError('Gagal terhubung ke server, coba lagi ya.');
     } finally {
@@ -400,6 +422,7 @@ export default function Home() {
         return;
       }
       setBuktiUploaded(true);
+      triggerSuccessHaptic();
     } catch {
       setBuktiError('Gagal terhubung ke server, coba lagi ya.');
     } finally {
@@ -466,6 +489,14 @@ export default function Home() {
               className="w-full border border-violet-200 bg-violet-50/40 rounded-full pl-9 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400 focus:bg-white transition"
             />
           </div>
+          <Link
+            href="/status"
+            className="shrink-0 w-10 h-10 rounded-full border border-violet-200 text-violet-600 flex items-center justify-center hover:bg-violet-50 transition"
+            aria-label="Cek status pesanan"
+            title="Cek status pesanan"
+          >
+            📦
+          </Link>
           <button
             onClick={openCart}
             className="relative shrink-0 w-10 h-10 rounded-full bg-gradient-to-br from-violet-600 to-fuchsia-600 text-white flex items-center justify-center shadow-md shadow-violet-300/50 hover:shadow-lg hover:scale-105 active:scale-95 transition"
@@ -482,6 +513,7 @@ export default function Home() {
         {/* Category chips */}
         <div className="max-w-5xl mx-auto px-4 pb-3 flex gap-2 overflow-x-auto">
           <button
+            ref={(el) => { chipRefs.current['all'] = el; }}
             onClick={() => scrollToCategory(null)}
             className={`shrink-0 px-4 py-1.5 rounded-full text-sm font-medium border transition ${
               activeCategory === null
@@ -494,6 +526,7 @@ export default function Home() {
           {categories.map((c) => (
             <button
               key={c.id}
+              ref={(el) => { chipRefs.current[String(c.id)] = el; }}
               onClick={() => scrollToCategory(c.id)}
               className={`shrink-0 px-4 py-1.5 rounded-full text-sm font-medium border transition ${
                 activeCategory === c.id
@@ -722,7 +755,9 @@ export default function Home() {
               {step === 'success' && (
                 <div className="flex flex-col gap-5">
                   <div className="text-center py-2 flex flex-col items-center gap-3">
-                    <div className="text-5xl">✅</div>
+                    <div className="success-ring rounded-full">
+                      <div className="success-pop text-5xl">✅</div>
+                    </div>
                     <p className="font-baloo font-bold text-neutral-900">Pesanan #{lastOrderId} berhasil dikirim!</p>
                     <p className="text-sm text-neutral-500">
                       Total pesanan: <span className="font-semibold text-fuchsia-600">{formatRupiah(lastOrderTotal)}</span>
@@ -738,7 +773,7 @@ export default function Home() {
                       <img src={`${API_URL}${qrisPath}`} alt="QRIS LaTea" className="w-56 h-56 object-contain rounded-lg shadow-sm bg-white p-2" />
 
                       {buktiUploaded ? (
-                        <div className="w-full text-center bg-green-50 text-green-700 text-sm rounded-xl py-3 px-3">
+                        <div className="success-pop w-full text-center bg-green-50 text-green-700 text-sm rounded-xl py-3 px-3">
                           ✅ Bukti transfer berhasil dikirim! Admin kami akan konfirmasi pembayaran kamu.
                         </div>
                       ) : (
