@@ -3,11 +3,12 @@
 Sistem pemesanan digital untuk UMKM bubble tea/makanan "LaTea". Dua sub-project di repo ini:
 
 - `katalog-backend/` — Express API (port 57), PostgreSQL (`chatbot_umkm` database)
-- `katalog-frontend/` — Next.js (port 3001), catalog + cart + checkout + admin panel
+- `katalog-frontend/` — Next.js (port default `next dev`, biasanya 3000), catalog + cart + checkout + admin panel
 
 ## Menjalankan lokal
 - Backend: `cd katalog-backend && npm run dev` (butuh `.env` — lihat `.env` yang sudah ada, isinya `DB_*`, `JWT_SECRET`, `PIN_PRODUK`/`PIN_PESANAN`/`PIN_DAPUR`)
-- Frontend: `cd katalog-frontend && npm run dev` (otomatis port 3001, sudah di-set di `package.json`)
+- Frontend: `cd katalog-frontend && npm run dev` (port gak di-fix lagi di `package.json`, ngikut default `next dev` — biasanya 3000, tapi auto-loncat ke port berikutnya kalau 3000 lagi kepake)
+- **Penting**: CORS di backend (`app.js`, `FRONTEND_ORIGIN`) wajib origin EKSPLISIT (bukan `*`) karena butuh `credentials: true` buat cookie sesi staf — default-nya `http://localhost:3000`. Kalau frontend kebetulan start di port lain (karena 3000 kepake), set `FRONTEND_ORIGIN` di `katalog-backend/.env` biar match, atau login/API call bakal gagal kena CORS.
 
 ## Arsitektur penting
 - **Auth staf**: 1 PIN → 1 role (`produk`/`pesanan`/`dapur`), gak ada tab-switcher — PIN yang dimasukkan langsung nentuin tampilan mana yang muncul di `/admin`. Session pakai JWT di httpOnly cookie, di-enforce di backend lewat `requireRole(...)` (`katalog-backend/auth.js`) — bukan cuma disembunyiin di UI.

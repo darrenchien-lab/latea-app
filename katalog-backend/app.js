@@ -9,8 +9,10 @@ require('dotenv').config();
 const app = express();
 
 // origin wajib eksplisit (bukan "*") biar cookie sesi bisa ikut kekirim
-// cross-origin (frontend port 3001 manggil backend port 57)
-const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || 'http://localhost:3001';
+// cross-origin (frontend port default 3000 manggil backend port 57) — kalau
+// port 3000 kepake proses lain, `next dev` auto-loncat ke port berikutnya,
+// jadi FRONTEND_ORIGIN wajib disamain manual di .env pas itu kejadian
+const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || 'http://localhost:3000';
 app.use(cors({ origin: FRONTEND_ORIGIN, credentials: true }));
 app.use(express.json());
 app.use(cookieParser());
