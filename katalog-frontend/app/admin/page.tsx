@@ -146,6 +146,220 @@ const ROLE_LABEL: Record<Role, string> = {
   dapur: 'Dapur',
 };
 
+// Versi ringkas Order buat riwayat dapur — sengaja gak nurunin dari Order
+// (yang punya nama_customer/no_whatsapp/bukti_bayar) biar TypeScript nolak
+// kalau suatu saat ada yang gak sengaja nyoba nampilin data customer di
+// layar dapur, konsisten sama prinsip data minimization di get_dapur_queue
+interface DapurHistoryOrder {
+  id: number;
+  created_at: string;
+  status: string;
+  items: DapurItem[];
+}
+
+function tabButtonClass(active: boolean) {
+  return `px-4 py-2 rounded-xl text-sm font-medium transition-colors ${
+    active ? 'bg-emerald-500 text-white shadow-sm shadow-emerald-200' : 'bg-white text-gray-500 border border-gray-200 hover:bg-gray-50'
+  }`;
+}
+
+function OrderHistoryRow({ order, onView }: { order: Order; onView: (order: Order) => void }) {
+  const total = order.items.reduce((sum, item) => sum + item.qty * item.harga_satuan, 0);
+  return (
+    <button
+      onClick={() => onView(order)}
+      className="w-full text-left bg-white rounded-2xl shadow-sm border border-gray-100 p-4 flex items-center justify-between gap-3 hover:border-emerald-200 hover:bg-emerald-50/30 transition-colors"
+    >
+      <div className="min-w-0">
+        <p className="font-semibold text-gray-900 truncate">#{order.id} — {order.nama_customer}</p>
+        <p className="text-xs text-gray-400">{new Date(order.created_at).toLocaleString('id-ID')}</p>
+      </div>
+      <div className="flex items-center gap-3 shrink-0">
+        <span className="text-sm font-medium text-gray-700">Rp {total.toLocaleString()}</span>
+        <span className={`px-2.5 py-1 rounded-full text-xs font-medium ${ORDER_STATUS_STYLE[order.status] || 'bg-gray-100 text-gray-600'}`}>
+          {order.status}
+        </span>
+      </div>
+    </button>
+  );
+}
+
+function OrderHistoryPanel({
+  orders,
+  loading,
+  search,
+  onSearchChange,
+  onSelect,
+  emptyLabel,
+}: {
+  orders: Order[];
+  loading: boolean;
+  search: string;
+  onSearchChange: (v: string) => void;
+  onSelect: (order: Order) => void;
+  emptyLabel: string;
+}) {
+  const term = search.trim().toLowerCase();
+  const filtered = orders.filter(
+    (o) => !term || o.nama_customer.toLowerCase().includes(term) || String(o.id).includes(term)
+  );
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="relative">
+        <span className="absolute left-3.5 top-1/2 -translate-y-1/2">
+          <SearchIcon />
+        </span>
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => onSearchChange(e.target.value)}
+          placeholder="Cari nama customer atau nomor pesanan..."
+          className="w-full border border-gray-200 rounded-xl pl-10 pr-4 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-transparent"
+        />
+      </div>
+      {loading && orders.length === 0 ? (
+        <div className="flex flex-col gap-3">
+          {[...Array(3)].map((_, i) => (
+            <div key={i} className="h-16 bg-white rounded-2xl border border-gray-100 animate-pulse" />
+          ))}
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 text-center py-14 px-6">
+          <div className="text-3xl mb-2">🗂️</div>
+          <p className="text-gray-500 text-sm">{emptyLabel}</p>
+        </div>
+      ) : (
+        filtered.map((order) => <OrderHistoryRow key={order.id} order={order} onView={onSelect} />)
+      )}
+    </div>
+  );
+}
+
+function OrderDetailModal({
+  order,
+  onClose,
+  onViewBukti,
+}: {
+  order: Order;
+  onClose: () => void;
+  onViewBukti: (url: string) => void;
+}) {
+  const total = order.items.reduce((sum, item) => sum + item.qty * item.harga_satuan, 0);
+  return (
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4 z-50" onClick={onClose}>
+      <div
+        className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3 mb-1">
+          <div>
+            <h2 className="text-lg font-semibold text-gray-900">Pesanan #{order.id}</h2>
+            <p className="text-sm text-gray-500">{order.nama_customer}</p>
+          </div>
+          <span className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-medium ${ORDER_STATUS_STYLE[order.status] || 'bg-gray-100 text-gray-600'}`}>
+            {order.status}
+          </span>
+        </div>
+        <a
+          href={`https://wa.me/${order.no_whatsapp.replace(/[^0-9]/g, '')}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-sm text-emerald-600 hover:underline"
+        >
+          {order.no_whatsapp}
+        </a>
+        <p className="text-xs text-gray-400 mt-0.5 mb-4">{new Date(order.created_at).toLocaleString('id-ID')}</p>
+
+        <div className="border-t border-gray-100 pt-3 flex flex-col gap-1.5">
+          {order.items.map((item) => (
+            <div key={item.id} className="flex justify-between text-sm text-gray-700">
+              <span>
+                {item.qty}x {item.nama_produk}
+                {item.catatan ? <span className="text-gray-400"> ({item.catatan})</span> : null}
+              </span>
+              <span className="text-gray-500">Rp {(item.qty * item.harga_satuan).toLocaleString()}</span>
+            </div>
+          ))}
+        </div>
+
+        {order.bukti_bayar_duplicate_ids && order.bukti_bayar_duplicate_ids.length > 0 && (
+          <div className="mt-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg px-3 py-2">
+            ⚠️ Gambar bukti transfer ini SAMA PERSIS dengan pesanan #{order.bukti_bayar_duplicate_ids.join(', #')}.
+          </div>
+        )}
+
+        <div className="border-t border-gray-100 mt-3 pt-3 flex items-center justify-between gap-3">
+          <span className="font-semibold text-gray-900">Total: Rp {total.toLocaleString()}</span>
+          {order.bukti_bayar_path ? (
+            <button
+              onClick={() => onViewBukti(`${KATALOG_API_URL}${order.bukti_bayar_path}`)}
+              className="text-sm text-emerald-600 hover:underline font-medium"
+            >
+              Lihat Bukti Bayar
+            </button>
+          ) : (
+            <span className="text-xs text-gray-400">Belum ada bukti bayar</span>
+          )}
+        </div>
+
+        <button
+          onClick={onClose}
+          className="w-full mt-5 px-4 py-2.5 rounded-xl text-sm font-medium text-gray-600 border border-gray-200 hover:bg-gray-50 transition-colors"
+        >
+          Tutup
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function DapurHistoryRow({ order, onView }: { order: DapurHistoryOrder; onView: (order: DapurHistoryOrder) => void }) {
+  return (
+    <button
+      onClick={() => onView(order)}
+      className="w-full text-left bg-white rounded-2xl shadow-sm border border-gray-100 p-4 flex items-center justify-between gap-3 hover:border-emerald-200 hover:bg-emerald-50/30 transition-colors"
+    >
+      <div>
+        <p className="font-semibold text-gray-900">Pesanan #{order.id}</p>
+        <p className="text-xs text-gray-400">{new Date(order.created_at).toLocaleString('id-ID')}</p>
+      </div>
+      <span className={`px-2.5 py-1 rounded-full text-xs font-medium ${ORDER_STATUS_STYLE[order.status] || 'bg-gray-100 text-gray-600'}`}>
+        {order.status}
+      </span>
+    </button>
+  );
+}
+
+function DapurDetailModal({ order, onClose }: { order: DapurHistoryOrder; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4 z-50" onClick={onClose}>
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start justify-between gap-3 mb-1">
+          <h2 className="text-lg font-semibold text-gray-900">Pesanan #{order.id}</h2>
+          <span className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-medium ${ORDER_STATUS_STYLE[order.status] || 'bg-gray-100 text-gray-600'}`}>
+            {order.status}
+          </span>
+        </div>
+        <p className="text-xs text-gray-400 mb-4">{new Date(order.created_at).toLocaleString('id-ID')}</p>
+        <div className="border-t border-gray-100 pt-3 flex flex-col gap-1.5">
+          {order.items.map((item) => (
+            <div key={item.id} className="text-sm text-gray-800">
+              <span className="font-medium">{item.qty}x {item.nama_produk}</span>
+              {item.catatan ? <span className="text-gray-400"> ({item.catatan})</span> : null}
+            </div>
+          ))}
+        </div>
+        <button
+          onClick={onClose}
+          className="w-full mt-5 px-4 py-2.5 rounded-xl text-sm font-medium text-gray-600 border border-gray-200 hover:bg-gray-50 transition-colors"
+        >
+          Tutup
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function AdminPage() {
   // ------- AUTH -------
   const [role, setRole] = useState<Role | null>(null);
@@ -208,11 +422,21 @@ export default function AdminPage() {
   const [updatingOrderId, setUpdatingOrderId] = useState<number | null>(null);
   const pendingCountRef = useRef<number | null>(null);
   const [confirmingOrder, setConfirmingOrder] = useState<Order | null>(null);
+  const [pesananTab, setPesananTab] = useState<'aktif' | 'riwayat'>('aktif');
+  const [orderHistorySearch, setOrderHistorySearch] = useState('');
+  const [detailOrder, setDetailOrder] = useState<Order | null>(null);
 
   const [qrisPath, setQrisPath] = useState<string | null>(null);
   const [qrisFile, setQrisFile] = useState<File | null>(null);
   const [uploadingQris, setUploadingQris] = useState(false);
   const [viewingBuktiUrl, setViewingBuktiUrl] = useState<string | null>(null);
+
+  // Reset pencarian riwayat pas ganti role (misal logout dari pesanan ->
+  // login lagi sebagai produk) biar gak kebawa istilah pencarian yang gak
+  // relevan ke konteks baru
+  useEffect(() => {
+    setOrderHistorySearch('');
+  }, [role]);
 
   const fetchOrders = async () => {
     try {
@@ -316,6 +540,15 @@ export default function AdminPage() {
   const [dapurQueue, setDapurQueue] = useState<DapurOrder[]>([]);
   const [updatingDapurId, setUpdatingDapurId] = useState<number | null>(null);
   const dapurCountRef = useRef<number | null>(null);
+  const [dapurTab, setDapurTab] = useState<'antrian' | 'riwayat'>('antrian');
+  const [dapurHistory, setDapurHistory] = useState<DapurHistoryOrder[]>([]);
+  const [dapurHistoryLoading, setDapurHistoryLoading] = useState(false);
+  const [detailDapurOrder, setDetailDapurOrder] = useState<DapurHistoryOrder | null>(null);
+  // "Tandai Siap" sengaja gak langsung eksekusi di klik pertama — begitu
+  // ditandai siap, kasir langsung dikasih tau buat serah terima, jadi harus
+  // yakin dulu semua item beneran udah kelar dimasak (sama kayak pola
+  // confirmingOrder di role pesanan)
+  const [confirmingDapurOrder, setConfirmingDapurOrder] = useState<DapurOrder | null>(null);
 
   const fetchDapurQueue = async () => {
     try {
@@ -367,11 +600,38 @@ export default function AdminPage() {
     return () => clearInterval(interval);
   }, [role]);
 
+  const fetchDapurHistory = async () => {
+    setDapurHistoryLoading(true);
+    try {
+      const res = await fetch(`${KATALOG_API_URL}/katalog/get_dapur_history`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({}),
+      });
+      if (!res.ok) return;
+      setDapurHistory(await res.json());
+    } catch {
+      // riwayat gagal dimuat gak fatal — tab antrian tetap jalan normal
+    } finally {
+      setDapurHistoryLoading(false);
+    }
+  };
+
+  // Riwayat dimuat sekali pas tab dibuka (bukan polling terus-terusan kayak
+  // antrian aktif) — data yang udah "Disiapkan"/"Selesai" gak butuh update
+  // real-time, tinggal refresh manual dengan buka-tutup tab kalau perlu
+  useEffect(() => {
+    if (role !== 'dapur' || dapurTab !== 'riwayat') return;
+    fetchDapurHistory();
+  }, [role, dapurTab]);
+
   // ------- PRODUK (role: produk) -------
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [produkTab, setProdukTab] = useState<'kelola' | 'riwayat'>('kelola');
 
   const [search, setSearch] = useState('');
   const [filterKategoriId, setFilterKategoriId] = useState('');
@@ -467,6 +727,14 @@ export default function AdminPage() {
   useEffect(() => {
     setCurrentPage(1);
   }, [search, filterKategoriId]);
+
+  // Tab "Riwayat Pesanan" buat role produk (admin) numpang pake state
+  // `orders`/`fetchOrders` yang sama kayak role pesanan — backend udah
+  // dibuka aksesnya buat produk (baca doang, gak bisa ubah status pesanan)
+  useEffect(() => {
+    if (role !== 'produk' || produkTab !== 'riwayat') return;
+    fetchOrders();
+  }, [role, produkTab]);
 
   const openAddModal = () => {
     setEditingId(null);
@@ -630,6 +898,10 @@ export default function AdminPage() {
   const pendingOrderCount = orders.filter((o) => o.status === 'Menunggu').length;
   const sortedOrders = [...orders].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   const orderTotal = (order: Order) => order.items.reduce((sum, item) => sum + item.qty * item.harga_satuan, 0);
+  // "Aktif" = masih ada kerjaan buat kasir; "Selesai" pindah ke tab Riwayat
+  // biar daftar utama gak numpuk sama pesanan yang udah kelar
+  const activeOrders = sortedOrders.filter((o) => o.status !== 'Selesai');
+  const selesaiOrders = sortedOrders.filter((o) => o.status === 'Selesai');
 
   // Peran "pesanan" pegang: konfirmasi bayar (Menunggu->Diproses, ini yang micu
   // dapur mulai masak) dan serah-terima akhir (Disiapkan->Selesai). Kalau
@@ -702,7 +974,7 @@ export default function AdminPage() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {role === 'produk' && (
+            {role === 'produk' && produkTab === 'kelola' && (
               <button
                 onClick={openAddModal}
                 className="inline-flex items-center gap-1.5 bg-emerald-500 text-white px-5 py-2.5 rounded-xl text-sm font-medium shadow-sm shadow-emerald-200 hover:bg-emerald-600 active:scale-[0.98] transition"
@@ -720,6 +992,29 @@ export default function AdminPage() {
         </div>
 
         {role === 'produk' && (
+        <>
+        {/* Tab: Kelola Produk vs Riwayat Pesanan (admin bisa liat riwayat
+            lengkap buat oversight, tapi cuma baca — gak ada tombol ubah
+            status, itu tetap jatah role pesanan/dapur doang) */}
+        <div className="flex gap-2 mb-5">
+          <button onClick={() => setProdukTab('kelola')} className={tabButtonClass(produkTab === 'kelola')}>
+            Kelola Produk
+          </button>
+          <button onClick={() => setProdukTab('riwayat')} className={tabButtonClass(produkTab === 'riwayat')}>
+            Riwayat Pesanan
+          </button>
+        </div>
+
+        {produkTab === 'riwayat' ? (
+          <OrderHistoryPanel
+            orders={sortedOrders}
+            loading={ordersLoading}
+            search={orderHistorySearch}
+            onSearchChange={setOrderHistorySearch}
+            onSelect={setDetailOrder}
+            emptyLabel="Belum ada pesanan sama sekali."
+          />
+        ) : (
         <>
         {/* Ringkasan */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-5">
@@ -953,6 +1248,8 @@ export default function AdminPage() {
         )}
         </>
         )}
+        </>
+        )}
 
         {role === 'pesanan' && (
           <div className="flex flex-col gap-4">
@@ -987,13 +1284,35 @@ export default function AdminPage() {
               </div>
             </div>
 
-            {orders.length === 0 && !ordersLoading && (
+            {/* Tab: pesanan yang masih ada kerjaan buat kasir vs riwayat yang
+                udah "Selesai" — biar daftar aktif gak numpuk pesanan lama */}
+            <div className="flex gap-2">
+              <button onClick={() => setPesananTab('aktif')} className={tabButtonClass(pesananTab === 'aktif')}>
+                Pesanan Aktif{activeOrders.length > 0 ? ` (${activeOrders.length})` : ''}
+              </button>
+              <button onClick={() => setPesananTab('riwayat')} className={tabButtonClass(pesananTab === 'riwayat')}>
+                Riwayat
+              </button>
+            </div>
+
+            {pesananTab === 'riwayat' ? (
+              <OrderHistoryPanel
+                orders={selesaiOrders}
+                loading={ordersLoading}
+                search={orderHistorySearch}
+                onSearchChange={setOrderHistorySearch}
+                onSelect={setDetailOrder}
+                emptyLabel="Belum ada pesanan yang selesai."
+              />
+            ) : (
+            <>
+            {activeOrders.length === 0 && !ordersLoading && (
               <div className="bg-white rounded-2xl shadow-sm border border-gray-100 text-center py-14 px-6">
                 <div className="text-3xl mb-2">📭</div>
                 <p className="text-gray-500 text-sm">Belum ada pesanan masuk.</p>
               </div>
             )}
-            {sortedOrders.map((order) => {
+            {activeOrders.map((order) => {
               const status = order.status;
               const next = nextStatusForPesanan(order);
               return (
@@ -1081,40 +1400,74 @@ export default function AdminPage() {
                 </div>
               );
             })}
+            </>
+            )}
           </div>
         )}
 
         {role === 'dapur' && (
           <div className="flex flex-col gap-4">
-            {dapurQueue.length === 0 && (
-              <div className="bg-white rounded-2xl shadow-sm border border-gray-100 text-center py-14 px-6">
-                <div className="text-3xl mb-2">👨‍🍳</div>
-                <p className="text-gray-500 text-sm">Belum ada pesanan yang perlu disiapkan.</p>
-              </div>
-            )}
-            {dapurQueue.map((order) => (
-              <div key={order.id} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
-                <div className="flex items-center justify-between mb-3">
-                  <p className="font-semibold text-gray-900">Pesanan #{order.id}</p>
-                  <p className="text-xs text-gray-400">{new Date(order.created_at).toLocaleTimeString('id-ID')}</p>
-                </div>
-                <div className="border-t border-gray-100 pt-3 flex flex-col gap-1.5 mb-4">
-                  {order.items.map((item) => (
-                    <div key={item.id} className="text-sm text-gray-800">
-                      <span className="font-medium">{item.qty}x {item.nama_produk}</span>
-                      {item.catatan ? <span className="text-gray-400"> ({item.catatan})</span> : null}
+            <div className="flex gap-2">
+              <button onClick={() => setDapurTab('antrian')} className={tabButtonClass(dapurTab === 'antrian')}>
+                Antrian{dapurQueue.length > 0 ? ` (${dapurQueue.length})` : ''}
+              </button>
+              <button onClick={() => setDapurTab('riwayat')} className={tabButtonClass(dapurTab === 'riwayat')}>
+                Riwayat
+              </button>
+            </div>
+
+            {dapurTab === 'riwayat' ? (
+              <>
+                {dapurHistoryLoading && dapurHistory.length === 0 ? (
+                  <div className="flex flex-col gap-3">
+                    {[...Array(3)].map((_, i) => (
+                      <div key={i} className="h-16 bg-white rounded-2xl border border-gray-100 animate-pulse" />
+                    ))}
+                  </div>
+                ) : dapurHistory.length === 0 ? (
+                  <div className="bg-white rounded-2xl shadow-sm border border-gray-100 text-center py-14 px-6">
+                    <div className="text-3xl mb-2">🗂️</div>
+                    <p className="text-gray-500 text-sm">Belum ada pesanan yang udah disiapkan.</p>
+                  </div>
+                ) : (
+                  dapurHistory.map((order) => (
+                    <DapurHistoryRow key={order.id} order={order} onView={setDetailDapurOrder} />
+                  ))
+                )}
+              </>
+            ) : (
+              <>
+                {dapurQueue.length === 0 && (
+                  <div className="bg-white rounded-2xl shadow-sm border border-gray-100 text-center py-14 px-6">
+                    <div className="text-3xl mb-2">👨‍🍳</div>
+                    <p className="text-gray-500 text-sm">Belum ada pesanan yang perlu disiapkan.</p>
+                  </div>
+                )}
+                {dapurQueue.map((order) => (
+                  <div key={order.id} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
+                    <div className="flex items-center justify-between mb-3">
+                      <p className="font-semibold text-gray-900">Pesanan #{order.id}</p>
+                      <p className="text-xs text-gray-400">{new Date(order.created_at).toLocaleTimeString('id-ID')}</p>
                     </div>
-                  ))}
-                </div>
-                <button
-                  onClick={() => markDisiapkan(order.id)}
-                  disabled={updatingDapurId === order.id}
-                  className="w-full bg-emerald-500 text-white py-2.5 rounded-xl text-sm font-medium hover:bg-emerald-600 disabled:opacity-50 transition-colors"
-                >
-                  {updatingDapurId === order.id ? 'Menyimpan...' : 'Tandai Siap'}
-                </button>
-              </div>
-            ))}
+                    <div className="border-t border-gray-100 pt-3 flex flex-col gap-1.5 mb-4">
+                      {order.items.map((item) => (
+                        <div key={item.id} className="text-sm text-gray-800">
+                          <span className="font-medium">{item.qty}x {item.nama_produk}</span>
+                          {item.catatan ? <span className="text-gray-400"> ({item.catatan})</span> : null}
+                        </div>
+                      ))}
+                    </div>
+                    <button
+                      onClick={() => setConfirmingDapurOrder(order)}
+                      disabled={updatingDapurId === order.id}
+                      className="w-full bg-emerald-500 text-white py-2.5 rounded-xl text-sm font-medium hover:bg-emerald-600 disabled:opacity-50 transition-colors"
+                    >
+                      {updatingDapurId === order.id ? 'Menyimpan...' : 'Tandai Siap'}
+                    </button>
+                  </div>
+                ))}
+              </>
+            )}
           </div>
         )}
 
@@ -1294,6 +1647,49 @@ export default function AdminPage() {
         </div>
       )}
 
+      {/* Konfirmasi "Tandai Siap" — sama kayak konfirmasi pesanan di atas,
+          sengaja 2 langkah karena begitu ditandai siap, kasir langsung
+          dikasih tau buat serah-terima ke customer */}
+      {confirmingDapurOrder && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
+            <div className="text-3xl mb-3">👨‍🍳</div>
+            <h2 className="text-lg font-semibold text-gray-900 mb-2">
+              Tandai pesanan #{confirmingDapurOrder.id} siap?
+            </h2>
+            <p className="text-sm text-gray-500 mb-4">
+              Pastikan semua item di bawah ini udah beneran selesai dimasak. Begitu ditandai siap, kasir bakal langsung
+              tau buat serah-terima ke customer.
+            </p>
+            <div className="bg-gray-50 rounded-xl px-3 py-2.5 mb-4 flex flex-col gap-1">
+              {confirmingDapurOrder.items.map((item) => (
+                <div key={item.id} className="text-sm text-gray-700">
+                  <span className="font-medium">{item.qty}x {item.nama_produk}</span>
+                  {item.catatan ? <span className="text-gray-400"> ({item.catatan})</span> : null}
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => setConfirmingDapurOrder(null)}
+                className="px-4 py-2.5 rounded-xl text-sm font-medium text-gray-600 hover:bg-gray-100 transition-colors"
+              >
+                Batal
+              </button>
+              <button
+                onClick={() => {
+                  markDisiapkan(confirmingDapurOrder.id);
+                  setConfirmingDapurOrder(null);
+                }}
+                className="bg-emerald-500 text-white px-5 py-2.5 rounded-xl text-sm font-medium hover:bg-emerald-600 transition-colors"
+              >
+                Ya, Sudah Siap
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Lightbox bukti transfer */}
       {viewingBuktiUrl && (
         <div
@@ -1309,6 +1705,16 @@ export default function AdminPage() {
             ✕
           </button>
         </div>
+      )}
+
+      {/* Detail riwayat pesanan (role pesanan & produk) */}
+      {detailOrder && (
+        <OrderDetailModal order={detailOrder} onClose={() => setDetailOrder(null)} onViewBukti={setViewingBuktiUrl} />
+      )}
+
+      {/* Detail riwayat dapur — tetap gak nampilin data customer sama sekali */}
+      {detailDapurOrder && (
+        <DapurDetailModal order={detailDapurOrder} onClose={() => setDetailDapurOrder(null)} />
       )}
     </div>
   );

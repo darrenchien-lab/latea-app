@@ -16,6 +16,7 @@ const {
   getAllOrders,
   getOrderById,
   getDapurQueue,
+  getDapurHistory,
   updateOrderStatus,
   updateBuktiBayar,
   getSetting,
@@ -211,7 +212,10 @@ router.route('/create_order').post(async (req, res) => {
   res.json({ success: true, data: order });
 });
 
-router.route('/get_orders').post(requireRole('pesanan'), async (req, res) => {
+// "produk" (admin) dikasih akses baca doang buat tab Riwayat Pesanan —
+// gak ditambahin ke ALLOWED_TRANSITIONS/update_order_status, jadi admin bisa
+// LIAT riwayat lengkap tapi tetap gak bisa ubah status pesanan sama sekali
+router.route('/get_orders').post(requireRole('pesanan', 'produk'), async (req, res) => {
   const data = await getAllOrders();
   res.status(200).json(data);
 });
@@ -220,6 +224,13 @@ router.route('/get_orders').post(requireRole('pesanan'), async (req, res) => {
 // data customer sama sekali (nama/WA/bukti bayar gak diikutkan dari SQL-nya)
 router.route('/get_dapur_queue').post(requireRole('dapur'), async (req, res) => {
   const data = await getDapurQueue();
+  res.status(200).json(data);
+});
+
+// Riwayat dapur (tab "Riwayat") — pesanan yang udah lewat "Diproses", data
+// customer tetap gak diikutkan sama sekali, konsisten sama antrian aktif
+router.route('/get_dapur_history').post(requireRole('dapur'), async (req, res) => {
+  const data = await getDapurHistory();
   res.status(200).json(data);
 });
 

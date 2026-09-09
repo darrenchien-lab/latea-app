@@ -90,6 +90,12 @@ const getDapurQueue = async () => {
   return response.rows;
 };
 
+const getDapurHistory = async () => {
+  let sql = fs.readFileSync(path.resolve(__dirname, '../sql/orders/get_dapur_history.sql')).toString();
+  let response = await lib.executeSQLPromise(sql, []);
+  return response.rows;
+};
+
 const updateOrderStatus = async ({ id, status }) => {
   let sql = fs.readFileSync(path.resolve(__dirname, '../sql/orders/update_order_status.sql')).toString();
   let response = await lib.executeSQLPromise(sql, [id, status]);
@@ -126,6 +132,7 @@ module.exports = {
   getAllOrders,
   getOrderById,
   getDapurQueue,
+  getDapurHistory,
   updateOrderStatus,
   updateBuktiBayar,
   getSetting,
