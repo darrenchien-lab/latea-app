@@ -31,10 +31,21 @@ function verifyToken(token) {
   }
 }
 
+// Default "lax" cukup & lebih aman (browser otomatis nolak kirim cookie di
+// request cross-site, proteksi CSRF gratis) buat kondisi normal — frontend &
+// backend di domain/subdomain yang SAMA. Tapi kalau frontend & backend
+// ke-deploy di domain BEDA (misal Vercel + Railway, atau demo lewat 2 tunnel
+// terpisah), browser nolak kirim cookie "Lax" ke request cross-site sama
+// sekali, staff jadi gak bisa login. COOKIE_SAME_SITE=none (WAJIB dibarengin
+// secure:true — syarat spec browser, kalau enggak cookie-nya ditolak) buka
+// itu SECARA SADAR, jadi cuma di-set eksplisit pas kondisinya emang butuh.
+const COOKIE_SAME_SITE = process.env.COOKIE_SAME_SITE || 'lax';
+
 function setSessionCookie(res, token) {
   res.cookie(SESSION_COOKIE, token, {
     httpOnly: true,
-    sameSite: 'lax',
+    sameSite: COOKIE_SAME_SITE,
+    secure: COOKIE_SAME_SITE === 'none',
     maxAge: SESSION_MAX_AGE_MS,
   });
 }
