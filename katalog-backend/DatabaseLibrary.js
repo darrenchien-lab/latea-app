@@ -1,13 +1,21 @@
 const { Pool } = require('pg');
 require('dotenv').config();
 
-const pool = new Pool({
-  host: process.env.DB_HOST,
-  port: process.env.DB_PORT,
-  database: process.env.DB_NAME,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
-});
+// Railway (dan kebanyakan host Postgres managed lain) kasih satu connection
+// string DATABASE_URL, beda sama setup lokal yang pisah per variabel
+// (DB_HOST/DB_USER/dll). ssl:{rejectUnauthorized:false} dipasang pas pakai
+// DATABASE_URL karena Postgres Railway pakai cert self-signed — aman dipasang
+// selalu di kondisi itu (baik dari luar Railway pas migrasi data, maupun dari
+// service lain DALAM Railway yang juga nerima koneksi TLS).
+const pool = process.env.DATABASE_URL
+  ? new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } })
+  : new Pool({
+      host: process.env.DB_HOST,
+      port: process.env.DB_PORT,
+      database: process.env.DB_NAME,
+      user: process.env.DB_USER,
+      password: process.env.DB_PASSWORD,
+    });
 
 const executeSQLPromise = async (sql, parameter) => {
   const client = await pool.connect();
